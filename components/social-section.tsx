@@ -4,11 +4,13 @@
 
 import { motion, AnimatePresence } from "framer-motion"
 import Image from "next/image"
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useCallback } from "react"
+import { ChevronLeft, ChevronRight, X } from "lucide-react"
 import FlexCarousel, { FlexCarouselHandle, FlexCarouselItem } from "@/components/flex-carousel"
 
 interface ProjectCard {
   image: string
+  images?: string[]
   title: string
   subtitle: string
   techStack: string[]
@@ -78,6 +80,32 @@ const projectCards: ProjectCard[] = [
       "Comprehensive desktop software developed for real-time inventory control, ledger management, and financial reporting for BUMDes Kalijati.",
     techStack: ["VB.NET", "SQL Server", "Inventory Control"],
   },
+  {
+    image: "/images/lofan/11.png",
+    images: [
+      "/images/lofan/11.png",
+      "/images/lofan/11.1.png",
+      "/images/lofan/11.2.png",
+      "/images/lofan/11.3.png",
+    ],
+    title: "Bengkel Pratama Motor - Desktop App Workshop Inventory & POS",
+    subtitle:
+      "A production-grade 3-tier workshop management and Point-of-Sale ecosystem engineered for Pratama Motor. Built to streamline multi-station cashier operations, 80mm thermal receipt printing, mechanic commission tracking, COGS (HPP) audit trails, and real-time owner monitoring via a mobile Progressive Web App with row-level database concurrency control.",
+    techStack: ["Java 21", "Spring Boot", "JavaFX", "SQL Server", "PWA"],
+  },
+  {
+    image: "/images/lofan/10.png",
+    images: [
+      "/images/lofan/10.png",
+      "/images/lofan/10.1.png",
+      "/images/lofan/10.2.png",
+      "/images/lofan/10.3.png",
+    ],
+    title: "Susu Laris Karawang - Desktop App FEFO Inventory & POS",
+    subtitle:
+      "An integrated warehouse management and retail Point-of-Sale desktop system designed for Susu Laris Karawang to eliminate expired-stock shrinkage. Enforces strict First-Expired, First-Out (FEFO) batch allocation across inbound receiving, multi-batch inventory auditing, rapid cashier checkout, and automated financial margin reporting.",
+    techStack: ["VB.NET", ".NET Windows Forms", "SQL Server", "FEFO Engine"],
+  },
 ]
 
 const handIcons = [
@@ -97,14 +125,63 @@ function TechBadge({ label }: { label: string }) {
   )
 }
 
+const modalSlideVariants = {
+  enter: (direction: number) => ({
+    x: direction > 0 ? "100%" : "-100%",
+    opacity: 0,
+  }),
+  center: {
+    x: 0,
+    opacity: 1,
+  },
+  exit: (direction: number) => ({
+    x: direction > 0 ? "-100%" : "100%",
+    opacity: 0,
+  }),
+}
+
 export default function SocialSection() {
   const [currentIconIndex, setCurrentIconIndex] = useState(0)
   const [activeIndex, setActiveIndex] = useState(0)
   const [selectedProject, setSelectedProject] = useState<ProjectCard | null>(null)
+  const [activeImageIndex, setActiveImageIndex] = useState(0)
+  const [slideDirection, setSlideDirection] = useState(1)
+  const [imageAspect, setImageAspect] = useState(1.5)
   const [cardHeight, setCardHeight] = useState(0.35)
   const [gap, setGap] = useState(12)
   const [isMobile, setIsMobile] = useState(false)
   const carouselRef = useRef<FlexCarouselHandle>(null)
+
+  const selectedImages = selectedProject
+    ? selectedProject.images && selectedProject.images.length > 0
+      ? selectedProject.images
+      : [selectedProject.image]
+    : []
+
+  const openProjectModal = useCallback((project: ProjectCard) => {
+    setSelectedProject(project)
+    setActiveImageIndex(0)
+    setSlideDirection(1)
+    setImageAspect(1.5)
+  }, [])
+
+  const stepModalImage = useCallback(
+    (delta: number) => {
+      if (selectedImages.length <= 1) return
+      setSlideDirection(delta >= 0 ? 1 : -1)
+      setActiveImageIndex((prev) => (prev + delta + selectedImages.length) % selectedImages.length)
+    },
+    [selectedImages.length]
+  )
+
+  const goToModalImage = useCallback(
+    (idx: number) => {
+      if (idx === activeImageIndex) return
+      setSlideDirection(idx > activeImageIndex ? 1 : -1)
+      setActiveImageIndex(idx)
+    },
+    [activeImageIndex]
+  )
 
   // Map projectCards to FlexCarousel items
   const carouselItems: FlexCarouselItem[] = projectCards.map((p) => ({
@@ -147,14 +224,23 @@ export default function SocialSection() {
     return () => clearInterval(interval)
   }, [])
 
-  // Keyboard shortcut for closing modal
+  // Keyboard shortcuts for closing modal and sliding images
   useEffect(() => {
+    if (!selectedProject) return
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedProject(null)
+      if (e.key === "Escape") {
+        setSelectedProject(null)
+      } else if (e.key === "ArrowLeft" && selectedImages.length > 1) {
+        e.preventDefault()
+        stepModalImage(-1)
+      } else if (e.key === "ArrowRight" && selectedImages.length > 1) {
+        e.preventDefault()
+        stepModalImage(1)
+      }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [])
+  }, [selectedProject, selectedImages.length, stepModalImage])
 
   return (
     <section id="project" className="relative bg-[#111111] text-white py-10 sm:py-16 overflow-hidden w-full">
@@ -209,7 +295,7 @@ export default function SocialSection() {
           focusOnClick={false}
           captureWheel={false}
           onChange={(idx) => setActiveIndex(idx)}
-          onSelect={(_, item) => setSelectedProject(item.original)}
+          onSelect={(_, item) => openProjectModal(item.original)}
         />
 
         {/* Floating Prev / Next Controls near screen edges */}
@@ -234,40 +320,127 @@ export default function SocialSection() {
       <AnimatePresence>
         {selectedProject && (
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/90 backdrop-blur-md"
+            className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 bg-black/90 backdrop-blur-md"
             onClick={() => setSelectedProject(null)}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.92, y: 20 }}
+              initial={{ opacity: 0, scale: 0.94, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.92, y: 20 }}
+              exit={{ opacity: 0, scale: 0.94, y: 20 }}
               transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-lg bg-zinc-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] sm:max-h-[90vh]"
+              style={{ maxWidth: `min(94vw, 960px, calc(62vh * ${imageAspect}))` }}
+              className="relative w-full bg-zinc-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
             >
               {/* Close Button */}
               <button
                 onClick={() => setSelectedProject(null)}
-                className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 w-8 h-8 sm:w-9 sm:h-9 bg-black/70 hover:bg-black text-white rounded-full flex items-center justify-center border border-white/10 transition-colors cursor-pointer text-sm"
+                className="absolute top-3 right-3 sm:top-4 sm:right-4 z-30 w-8 h-8 sm:w-9 sm:h-9 bg-black/70 hover:bg-black text-white rounded-full flex items-center justify-center border border-white/15 transition-colors cursor-pointer backdrop-blur-md"
                 aria-label="Close modal"
               >
-                ✕
+                <X className="w-4 h-4" />
               </button>
 
-              {/* Modal Image */}
-              <div className="relative w-full h-48 sm:h-64 bg-zinc-950 shrink-0">
-                <Image
-                  src={selectedProject.image || "/placeholder.svg"}
-                  alt={selectedProject.title}
-                  fill
-                  className="object-cover"
-                />
+              {/* Modal Image / Slider */}
+              <div
+                className="relative w-full bg-zinc-950 shrink-0 overflow-hidden select-none"
+                style={{ aspectRatio: imageAspect }}
+              >
+                <AnimatePresence initial={false} custom={slideDirection}>
+                  <motion.div
+                    key={`${selectedProject.title}-${activeImageIndex}`}
+                    custom={slideDirection}
+                    variants={modalSlideVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                    drag={selectedImages.length > 1 ? "x" : false}
+                    dragConstraints={{ left: 0, right: 0 }}
+                    dragElastic={0.2}
+                    onDragEnd={(_, info) => {
+                      if (selectedImages.length <= 1) return
+                      if (info.offset.x < -50 || info.velocity.x < -300) {
+                        stepModalImage(1)
+                      } else if (info.offset.x > 50 || info.velocity.x > 300) {
+                        stepModalImage(-1)
+                      }
+                    }}
+                    className={`absolute inset-0 ${selectedImages.length > 1 ? "cursor-grab active:cursor-grabbing" : ""}`}
+                  >
+                    <Image
+                      src={selectedImages[activeImageIndex] || "/placeholder.svg"}
+                      alt={`${selectedProject.title} (${activeImageIndex + 1}/${selectedImages.length})`}
+                      fill
+                      sizes="(max-width: 768px) 94vw, 960px"
+                      className="object-contain pointer-events-none"
+                      onLoad={(e) => {
+                        const img = e.currentTarget
+                        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                          setImageAspect(img.naturalWidth / img.naturalHeight)
+                        }
+                      }}
+                    />
+                  </motion.div>
+                </AnimatePresence>
+
+                {selectedImages.length > 1 && (
+                  <>
+                    {/* Image Counter */}
+                    <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-20 px-2.5 py-1 rounded-full bg-black/70 border border-white/15 text-[11px] sm:text-xs font-mono text-zinc-200 backdrop-blur-md">
+                      {String(activeImageIndex + 1).padStart(2, "0")} / {String(selectedImages.length).padStart(2, "0")}
+                    </div>
+
+                    {/* Prev / Next Slide Buttons */}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        stepModalImage(-1)
+                      }}
+                      className="absolute left-2.5 sm:left-4 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/65 hover:bg-black/90 border border-white/15 text-white flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer backdrop-blur-md shadow-lg"
+                      aria-label="Previous image"
+                    >
+                      <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        stepModalImage(1)
+                      }}
+                      className="absolute right-2.5 sm:right-4 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/65 hover:bg-black/90 border border-white/15 text-white flex items-center justify-center transition-all hover:scale-105 active:scale-95 cursor-pointer backdrop-blur-md shadow-lg"
+                      aria-label="Next image"
+                    >
+                      <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
+                    </button>
+
+                    {/* Slide Dots */}
+                    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-black/65 backdrop-blur-md border border-white/10 px-2.5 py-1.5 rounded-full">
+                      {selectedImages.map((_, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            goToModalImage(idx)
+                          }}
+                          className={`h-1.5 rounded-full transition-all cursor-pointer ${idx === activeImageIndex
+                              ? "w-5 bg-[#c8f550]"
+                              : "w-1.5 bg-white/40 hover:bg-white/70"
+                            }`}
+                          aria-label={`View image ${idx + 1}`}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Modal Content */}
               <div className="p-4 sm:p-6 flex flex-col gap-3 sm:gap-4 overflow-y-auto">
                 <div>
-                  <h3 className="text-lg sm:text-xl font-bold text-white uppercase tracking-tight">{selectedProject.title}</h3>
+                  <h3 className="text-base sm:text-xl font-bold text-white uppercase tracking-tight">{selectedProject.title}</h3>
                   <p className="text-xs sm:text-sm text-zinc-300 font-medium mt-1.5 sm:mt-2 leading-relaxed">{selectedProject.subtitle}</p>
                 </div>
 
